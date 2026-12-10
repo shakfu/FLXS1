@@ -11,7 +11,7 @@
 
 ## **Front Panel Layout Overview**
 
-![image-20180412213159969](https://www.zetaohm.com/wp-content/uploads/2018/04/FLXS1_Front_PanelOverview.jpg)
+![FLXS1 front panel overview](images/FLXS1_Front_PanelOverview.jpg)
 
 #### Interface Elements
 
@@ -302,12 +302,11 @@ First, download the latest version of Teensy Loader on to your computer from PJR
 
 [**https://www.pjrc.com/teensy/loader.html**](https://www.pjrc.com/teensy/loader.html)
 **Download the latest firmware for Fluxus One**
-**Version 16d:** [**https://www.dropbox.com/s/ehyd9fjpwzjz7n5/flxs1_beta16d.hex.zip?dl=1**](https://www.dropbox.com/s/ehyd9fjpwzjz7n5/flxs1_beta16d.hex.zip?dl=1)
-**If the link is broken, please check** [**zetaohm.com**](http://zetaohm.com) **for the latest.** 
+Releases are in [`firmware_files/`](../firmware_files/); the highest version is the latest.
 
 1. Launch Teensy Loader
 2. Unzip the Firmware Download
-3. Drag the firmware file (flxs1_beta16d.hex) to the Teensy Loader App
+3. Drag the firmware file (e.g. flxs1_20b7.hex) to the Teensy Loader App
 4. You should see the correct firmware file loaded at the bottom of the teensy  loader screen
 5. Connect your FLXS1 to your computer with a MicroUSB cable.
 6. Using a paperclip (or a whittled toothpick) press the PRGM button that is behind the front panel. Try to to align the paperclip to be perpendicular to the front panel while you press in. You can feel a haptic click once you press it.
@@ -322,7 +321,3 @@ First, download the latest version of Teensy Loader on to your computer from PJR
 - If you attempted to flash the firmware, but the splash screen did not seem to update firmware versions, try the firmware update again until it updates properly. Make sure you are properly pressing the program button in (once, for about 1 second, and then release)
 - If you receive a "File too large" message, try downloading the Teensy loader and FLXS1 firmware from the website again
 - If you are reciving ANY unexplained errors or improper flashing, try using a different USB cable. A bad USB connection has been isolated for a number of FLXS1 firmware update failures.
-
-##Support
-
-If you experience problems that are not addressed in this manual, please visit www.zetaohm.com/support to open a support ticket. Please describe your issue with as much verbosity as possible, and we will see what we can do to help!
