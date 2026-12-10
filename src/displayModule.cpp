@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include "DisplayModule.h"
+#include "displayModule.h"
 
 DisplayModule::DisplayModule(){};
 

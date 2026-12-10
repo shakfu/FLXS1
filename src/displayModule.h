@@ -3,7 +3,7 @@
 #include "Sequencer.h"
 #include "global.h"
 #include "globalVariable.h"
-#include "MasterClock.h"
+#include "masterClock.h"
 
 #include <SSD_13XX.h>
 #include "_fonts/unborn_small.c"

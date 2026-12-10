@@ -6,11 +6,11 @@
 #include "Zetaohm_MAX7301/Zetaohm_MAX7301.h"
 #include <ADC.h>
 
-#include "DisplayModule.h"
+#include "displayModule.h"
 #include "LEDArray.h"
-#include "InputModule.h"
+#include "inputModule.h"
 #include "FlashMemory.h"
-#include "MasterClock.h"
+#include "masterClock.h"
 #include "OutputController.h"
 #include "globalVariable.h"
 #include "Sequencer.h"

@@ -5,9 +5,9 @@
 #include <Entropy.h>
 #include <Encoder.h>
 #include "OutputController.h"
-#include "DisplayModule.h"
+#include "displayModule.h"
 #include "Sequencer.h"
-#include "MasterClock.h"
+#include "masterClock.h"
 #include "FlashMemory.h"
 #include "globalVariable.h"
 #include "global.h"

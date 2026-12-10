@@ -1,5 +1,5 @@
 #include "Arduino.h"
-#include "Math.h"
+#include <math.h>
 #include "Sequencer.h"
 
 uint16_t Sequencer::get_play_pitch(uint8_t stepNum, uint16_t *pitchArray,  uint8_t arpTypeTrig, uint8_t arpOctaveTrig){

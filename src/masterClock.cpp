@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include "MasterClock.h"
+#include "masterClock.h"
 
 void MasterClock::initialize(OutputController * outputControl, Sequencer *sequenceArray, midi::MidiInterface<HardwareSerial>* serialMidi, MidiModule *midiControl, GlobalVariable* globalObj){
 	Serial.println("Initializing Master Clock");

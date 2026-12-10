@@ -1,0 +1,30 @@
+# `make` builds .pio/build/teensy31/firmware.hex. Requires PlatformIO and git.
+PIO ?= pio
+ENV := teensy31
+HEX := .pio/build/$(ENV)/firmware.hex
+
+REL := firmware_files/flxs1_$(V).hex
+
+.PHONY: all clean release
+
+all: lib/Encoder/Encoder.h
+	@command -v $(PIO) >/dev/null || { echo "PlatformIO not found. Install: uv tool install platformio (or: pipx install platformio)"; exit 1; }
+	$(PIO) run -e $(ENV)
+	@echo "Built $(HEX)"
+
+lib/Encoder/Encoder.h:
+	git submodule update --init lib/Encoder
+
+# `make release V=20b8` -> firmware_files/flxs1_20b8.hex and .hex.zip
+release:
+	@test -n "$(V)" || { echo "Usage: make release V=<version>, e.g. V=20b8"; exit 1; }
+	@test -z "$$(git status --porcelain --untracked-files=no)" || { echo "Uncommitted changes: commit first, the hex embeds the git revision."; exit 1; }
+	@test ! -e $(REL) -a ! -e $(REL).zip || { echo "$(REL) already exists."; exit 1; }
+	@command -v zip >/dev/null || { echo "zip not found."; exit 1; }
+	$(MAKE) all
+	cp $(HEX) $(REL)
+	cd firmware_files && zip -q flxs1_$(V).hex.zip flxs1_$(V).hex
+	@echo "Released $(REL) and $(REL).zip"
+
+clean:
+	$(PIO) run -e $(ENV) -t clean

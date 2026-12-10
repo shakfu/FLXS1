@@ -13,7 +13,7 @@
 #include "Sequencer.h"
 #include "midiModule.h"
 #include "global.h"
-#include "DisplayModule.h"
+#include "displayModule.h"
 #include "globalVariable.h"
 
 #define CPU_RESET_CYCLECOUNTER              \

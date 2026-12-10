@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include "InputModule.h"
+#include "inputModule.h"
 
 Zetaohm_MAX7301 max7301();
 
