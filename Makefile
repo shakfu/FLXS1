@@ -5,7 +5,7 @@ HEX := .pio/build/$(ENV)/firmware.hex
 
 REL := firmware_files/flxs1_$(V).hex
 
-.PHONY: all clean release test fuzz
+.PHONY: all clean release test fuzz euclid
 
 all: lib/Encoder/Encoder.h
 	@command -v $(PIO) >/dev/null || { echo "PlatformIO not found. Install: uv tool install platformio (or: pipx install platformio)"; exit 1; }
@@ -13,8 +13,13 @@ all: lib/Encoder/Encoder.h
 	@echo "Built $(HEX)"
 
 # Host build of the SysEx import path under ASan/UBSan (see test/host). Needs clang.
-test: all
+test: all euclid
 	$(MAKE) -C test/host test
+	$(MAKE) -C euclid test
+
+# Euclidean sequencer firmware (see euclid/README.md).
+euclid: lib/Encoder/Encoder.h
+	$(MAKE) -C euclid PIO=$(PIO)
 
 # `make fuzz FUZZ_TIME=600` fuzzes SysEx import for that many seconds.
 fuzz: all
@@ -36,4 +41,5 @@ release:
 
 clean:
 	$(PIO) run -e $(ENV) -t clean
+	$(PIO) run -d euclid -t clean
 	rm -rf .pio/host

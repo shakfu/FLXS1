@@ -2,6 +2,12 @@
 
 Build, tooling and correctness changes. Firmware features are in `docs/releaseNotes.md`.
 
+## Unreleased
+
+### Added
+
+- `euclid/`: a 4-track Euclidean sequencer firmware for the same hardware, with scale-quantized pitch CV with seeded random melodies, accent CV, MIDI notes out, CV input modulation and settings saved to the Teensy EEPROM. It shares the toolchain, `lib/` and the Zetaohm chip drivers with the main firmware. `make euclid` builds it, and `make test` runs its core tests on the host. Not yet run on hardware. See `euclid/README.md`.
+
 ## 20b8 (2026-12-11)
 
 Tested on one FLXS1 with front-panel checks only. Passed: N2, N5, N7, N8, N9, N10, N11, N12 and N13. Not tested on hardware: M1, N6, N14, N15, N16, and the USB MIDI and gate clocks. Results are in `docs/dev/device-test.md`.
