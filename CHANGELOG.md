@@ -4,6 +4,8 @@ Build, tooling and correctness changes. Firmware features are in `docs/releaseNo
 
 ## 20b8 (2026-12-11)
 
+Tested on one FLXS1 with front-panel checks only. Passed: N2, N5, N7, N8, N9, N10, N11, N12 and N13. Not tested on hardware: M1, N6, N14, N15, N16, and the USB MIDI and gate clocks. Results are in `docs/dev/device-test.md`.
+
 ### Added
 
 - `make test` builds the SysEx import path, the song and global settings loads and chain playback for the host under ASan and UBSan and runs `test/host`: import, oversize drop, export-import round trip, playback of out-of-range data, song and global round trips, corrupt and unterminated files, the default chain loop on the internal and a gate clock, a pattern change on channel 4, each external gate clock mode, and DIN and USB MIDI clock with Start, Stop, a lost DIN clock and a tempo halving. `make fuzz FUZZ_TIME=<s>` fuzzes all three paths with libFuzzer. The harness compiles the real `FlashMemory`, `Sequencer`, `masterClock`, `midiModule`, ArduinoJson and SerialFlash sources and extracts the MIDI handlers from `flxs1.ino`. Only the hardware is stubbed, and flash is modelled as NOR in RAM. Needs clang. See `test/host/README.md`.
