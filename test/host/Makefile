@@ -18,43 +18,54 @@ CXXFLAGS := -std=gnu++14 -g -O1 -w $(SAN) \
 
 FIRMWARE := src/FlashMemory.cpp src/FlashMemoryCache.cpp src/FlashMemoryUtility.cpp src/serialFlashPrint.cpp \
 	src/Sequencer.cpp src/sequencer_util.cpp src/sequencer_note_trigger.cpp \
-	lib/GlobalVariable/src/global.cpp lib/GlobalVariable/src/globalVariable.cpp \
+	src/masterClock.cpp src/midiModule.cpp lib/GlobalVariable/src/global.cpp lib/GlobalVariable/src/globalVariable.cpp \
 	lib/SerialFlash/SerialFlashDirectory.cpp
 OBJS := $(patsubst %.cpp,$(BUILD)/fw/%.o,$(FIRMWARE)) \
 	$(BUILD)/core/WString.o $(BUILD)/core/Print.o \
 	$(BUILD)/host_stubs.o $(BUILD)/firmware_env.o
 
+# Each target fuzzes for FUZZ_TIME seconds.
 FUZZ_TIME ?= 60
-CORPUS := $(BUILD)/corpus
+FUZZERS := sysex load chain
+SEEDS := $(BUILD)/seeds
 
-.PHONY: test fuzz
+.PHONY: test fuzz seeds
 .DELETE_ON_ERROR:
 
-test: $(BUILD)/test_host $(BUILD)/fuzz_sysex
+test: $(BUILD)/test_host $(FUZZERS:%=$(BUILD)/fuzz_%) seeds
 	$(BUILD)/test_host
-	rm -rf $(BUILD)/seeds && mkdir -p $(BUILD)/seeds
-	$(BUILD)/test_host --seeds $(BUILD)/seeds
-	$(BUILD)/fuzz_sysex -runs=0 $(BUILD)/seeds
+	$(foreach f,$(FUZZERS),$(BUILD)/fuzz_$(f) -runs=0 $(SEEDS)/$(f) &&) true
 
-# `make fuzz FUZZ_TIME=600`; the corpus grows in .pio/host/corpus across runs.
-fuzz: $(BUILD)/test_host $(BUILD)/fuzz_sysex
-	mkdir -p $(CORPUS) $(BUILD)/seeds
-	$(BUILD)/test_host --seeds $(BUILD)/seeds
-	cd $(BUILD) && ./fuzz_sysex -max_total_time=$(FUZZ_TIME) -max_len=20000 $(CORPUS) $(BUILD)/seeds
+seeds: $(BUILD)/test_host
+	rm -rf $(SEEDS) && mkdir -p $(FUZZERS:%=$(SEEDS)/%)
+	$(BUILD)/test_host --seeds $(SEEDS)
+
+# `make fuzz FUZZ_TIME=600`; each corpus grows in .pio/host/corpus/<target> across runs.
+fuzz: $(FUZZERS:%=$(BUILD)/fuzz_%) seeds
+	$(foreach f,$(FUZZERS),mkdir -p $(BUILD)/corpus/$(f) && \
+	  (cd $(BUILD) && ./fuzz_$(f) -max_total_time=$(FUZZ_TIME) -max_len=20000 corpus/$(f) $(SEEDS)/$(f)) &&) true
 
 $(BUILD)/test_host: $(OBJS) $(BUILD)/test_host.o
 	$(CXX) $(SAN) $^ -o $@
 
-$(BUILD)/fuzz_sysex: $(OBJS) $(BUILD)/fuzz_sysex.o
+$(BUILD)/fuzz_%: $(OBJS) $(BUILD)/fuzz_%.o
 	$(CXX) $(SAN) -fsanitize=fuzzer $^ -o $@
 
-# The handler lives in flxs1.ino, which needs the whole device to compile.
-$(BUILD)/sysex_handler.inc: $(ROOT)/src/flxs1.ino
+# The USB and DIN MIDI handlers live in flxs1.ino, which needs the whole device to compile.
+# The clock wrapper's two statics move to firmware_env.cpp, so env_reset() can clear them.
+HANDLERS := midiSysexHandlerWrapper midiClockPulseHandlerWrapper midiStartContinueHandlerWrapper \
+	midiStopHandlerWrapper midiSongPositionPointerWrapper usbMidiRealTimeMessageHandler
+$(BUILD)/midi_handlers.inc: $(ROOT)/src/flxs1.ino $(HOST)/Makefile
 	@mkdir -p $(@D)
-	awk '/^void midiSysexHandlerWrapper\(/,/^}/' $< > $@
-	@test -s $@ || { echo "midiSysexHandlerWrapper not found in $<"; exit 1; }
+	for h in $(HANDLERS); do \
+	  awk "/^void $$h\\(/,/^}/" $< > $@.part && test -s $@.part || { echo "$$h not found in $<"; exit 1; }; \
+	  cat $@.part; \
+	done > $@.tmp && mv $@.tmp $@
+	rm -f $@.part
+	sed -i -E '/^ +static uint32_t (last_clock_pulse_cyccnt|avg_cyccnt) = 0;$$/d' $@
+	@test $$(grep -c 'static uint32_t' $@) = 0 || { echo "clock wrapper statics not moved"; exit 1; }
 
-$(BUILD)/firmware_env.o: $(BUILD)/sysex_handler.inc
+$(BUILD)/firmware_env.o: $(BUILD)/midi_handlers.inc
 
 $(BUILD)/fw/%.o: $(ROOT)/%.cpp $(HOST)/Makefile $(HOST)/host_json.h
 	@mkdir -p $(@D)

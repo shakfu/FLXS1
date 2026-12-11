@@ -299,7 +299,9 @@ void MasterClock::songAndPatternLogic(){
 	uint8_t changeTrigger = min_max(globalObj->patternChangeTrigger -1, 0, 3);
 
 	if(globalObj->chainModeActive){
-		if (sequenceArray[globalObj->chainModeMasterChannel[globalObj->chainModeIndex]].currentFrame >= sequenceArray[globalObj->chainModeMasterChannel[globalObj->chainModeIndex]].framesPerSequence()-(sequenceArray[globalObj->chainModeMasterChannel[globalObj->chainModeIndex]].getStepLength()*3/4) ){
+		// The chain logic below moves chainModeIndex; the queued pattern starts when this channel ends.
+		uint8_t masterChannel = globalObj->chainModeMasterChannel[globalObj->chainModeIndex];
+		if (sequenceArray[masterChannel].currentFrame >= sequenceArray[masterChannel].framesPerSequence()-(sequenceArray[masterChannel].getStepLength()*3/4) ){
 	    if (!(globalObj->chainModeCountSwitch)){
 	    //  Serial.println("incrementing chain mode count on channel " + String(channel));
 	      globalObj->chainModeCount[globalObj->chainModeIndex]++;
@@ -351,11 +353,11 @@ void MasterClock::songAndPatternLogic(){
 	      }
 	      globalObj->chainModeCountSwitch = 1;
 	    }
-			this->triggerQueuedPattern(globalObj->chainModeMasterChannel[globalObj->chainModeIndex-1]);
+			this->triggerQueuedPattern(masterChannel);
 	  }
 	} else {
 		if (sequenceArray[changeTrigger].currentFrame >= sequenceArray[changeTrigger].framesPerSequence()-(sequenceArray[changeTrigger].getStepLength()*3/4) ){
-			this->triggerQueuedPattern(globalObj->patternChangeTrigger);
+			this->triggerQueuedPattern(changeTrigger);
 		}
 		// queue up the next fast chain
 		if(globalObj->fastChainModePatternCount > 1){

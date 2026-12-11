@@ -110,7 +110,12 @@ void Sequencer::masterClockPulse()
     //return;
   }
   uint32_t clockCycles = ARM_DWT_CYCCNT;
-  uint32_t framesToSubtract = ((long long)framesPerPulse * (clockCycles - lastMasterClockCycleCount)) / avgClocksPerPulse;
+  // avgClocksPerPulse is 0 until the second clock pulse; this runs from boot.
+  uint32_t framesToSubtract = 0;
+  if (avgClocksPerPulse > 0)
+  {
+    framesToSubtract = ((long long)framesPerPulse * (clockCycles - lastMasterClockCycleCount)) / avgClocksPerPulse;
+  }
 
   for (int stepNum = 0; stepNum < firstStep + stepCount && stepNum < MAX_STEPS_PER_SEQUENCE; stepNum++)
   {

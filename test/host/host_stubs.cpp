@@ -10,17 +10,35 @@
 
 // Simulated clock. Each read advances it 100 us, so the firmware's busy-waits
 // on elapsedMicros timers finish; delay() and host_advance_us() add the rest.
+// env_run_clock() turns the per-read advance off, so interrupts keep their intervals.
 static uint64_t host_us = 0;
 volatile uint32_t host_cycle_count = 0;
+volatile uint32_t GPIOC_PDDR = 0;
 
+static uint64_t host_stalled_reads;
 void host_advance_us(uint64_t us)
 {
+  host_stalled_reads = 0;
   host_us += us;
   host_cycle_count += (uint32_t)(us * (F_CPU / 1000000));
 }
+uint64_t host_now_us(void) { return host_us; }
+void host_set_time_us(uint64_t us)
+{
+  host_us = us;
+  host_cycle_count = (uint32_t)(us * (F_CPU / 1000000));
+}
+static bool host_auto_advance = true;
+void host_set_auto_advance(bool on) { host_auto_advance = on; }
 uint32_t micros(void)
 {
-  host_advance_us(100);
+  if (host_auto_advance)
+    host_advance_us(100);
+  else if (++host_stalled_reads > 10000000)
+  {
+    fprintf(stderr, "simulated clock stalled: a busy-wait ran with auto-advance off\n");
+    abort();
+  }
   return (uint32_t)host_us;
 }
 uint32_t millis(void) { return micros() / 1000; }
@@ -47,7 +65,12 @@ long map(long x, long in_min, long in_max, long out_min, long out_max)
   return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;
 }
 
-void pinMode(uint8_t, uint8_t) {}
+// Pin 23 is the bidirectional clock port; GlobalVariable reads its direction back from GPIOC_PDDR.
+void pinMode(uint8_t pin, uint8_t mode)
+{
+  if (pin == 23)
+    GPIOC_PDDR = mode == OUTPUT ? (GPIOC_PDDR | CORE_PIN23_BITMASK) : (GPIOC_PDDR & ~CORE_PIN23_BITMASK);
+}
 void digitalWrite(uint8_t, uint8_t) {}
 uint8_t digitalRead(uint8_t) { return 0; }
 int analogRead(uint8_t) { return 0; }
@@ -86,6 +109,7 @@ extern "C" char *dtostrf(float val, int width, unsigned int precision, char *buf
 }
 
 HostSerial Serial;
+HardwareSerial Serial3;
 static bool host_verbose = getenv("FLXS1_HOST_VERBOSE") != NULL;
 size_t HostSerial::write(uint8_t c)
 {
@@ -100,7 +124,6 @@ size_t HostSerial::write(const uint8_t *buffer, size_t size)
   return size;
 }
 
-volatile uint32_t GPIOC_PDDR = 0;
 
 // usb_midi_send_sysex_add_term_bytes() wraps the data in F0 ... F7.
 // The receiver sees each call as one message, so keep the boundaries.

@@ -70,6 +70,14 @@ public:
 };
 extern HostSerial Serial;
 
+// The DIN MIDI UART. firmware_env delivers MIDI bytes to the handlers directly, so it stays empty.
+class HardwareSerial
+{
+public:
+  int available() { return 0; }
+};
+extern HardwareSerial Serial3;
+
 // Records what the firmware sends, framed as the core frames it.
 class HostUsbMidi
 {

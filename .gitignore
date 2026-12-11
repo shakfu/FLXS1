@@ -14,5 +14,3 @@ FLXS1.srctrlbm
 .travis.yml
 platforms
 packages
-Teensy.zip
-teensy.app

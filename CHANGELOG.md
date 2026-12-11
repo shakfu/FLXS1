@@ -6,7 +6,7 @@ Build, tooling and correctness changes. Firmware features are in `docs/releaseNo
 
 ### Added
 
-- `make test` builds the SysEx import path for the host under ASan and UBSan and runs `test/host`: import, oversize drop, export-import round trip, and playback of out-of-range data. `make fuzz FUZZ_TIME=<s>` fuzzes the same path with libFuzzer. The harness compiles the real `FlashMemory`, `Sequencer`, ArduinoJson and SerialFlash sources and extracts the handler from `flxs1.ino`. Only the hardware is stubbed, and flash is modelled as NOR in RAM. Needs clang. See `test/host/README.md`.
+- `make test` builds the SysEx import path, the song and global settings loads and chain playback for the host under ASan and UBSan and runs `test/host`: import, oversize drop, export-import round trip, playback of out-of-range data, song and global round trips, corrupt and unterminated files, the default chain loop on the internal and a gate clock, a pattern change on channel 4, each external gate clock mode, and DIN and USB MIDI clock with Start, Stop, a lost DIN clock and a tempo halving. `make fuzz FUZZ_TIME=<s>` fuzzes all three paths with libFuzzer. The harness compiles the real `FlashMemory`, `Sequencer`, `masterClock`, `midiModule`, ArduinoJson and SerialFlash sources and extracts the MIDI handlers from `flxs1.ino`. Only the hardware is stubbed, and flash is modelled as NOR in RAM. Needs clang. See `test/host/README.md`.
 
 ### Fixed
 
@@ -23,6 +23,14 @@ Findings from `docs/dev/audit-2026-12.md`; IDs refer to it.
 - Holding a channel button in chain mode sets it as master only if it is the held button (L2). Entering pattern select clears the held button (L3).
 - Play ranges that wrap past step 64 play through the wrap in every mode, and so do step skips (N5). Before, the clamp after each advance sent wrapped steps back to `firstStep`. Skipping backwards also landed on the wrong step whenever the `uint8_t` step index underflowed. Imported patterns with `stepCount` 0 now load as 1, which avoids a modulo by zero.
 - A cache-busy log line printed from a pointer offset into a string literal instead of the cache status (N4).
+- Loading a song, global settings or pattern sector with no NUL byte no longer reads past its buffer (N9). The four sector buffers that feed the parser held exactly 4096 bytes, so an unterminated JSON string ran off the end of the heap block. A partly written or corrupt sector is enough.
+- Song and global settings loads clamp the values `masterClock` indexes or divides with to the UI ranges (N10): chain master channel 0-3, chain pattern 0-15, tempo 100-100000. A master channel above 3 indexed past `sequenceArray[4]`, a chain pattern of 16 or more indexed past the chain arrays, and a tempo below 100 divided by zero in `changeTempo`.
+- Chain mode takes the pulses left before a pattern switch from the master channel of the entry that ended (N11). It read `chainModeMasterChannel[chainModeIndex - 1]`, which is index -1 whenever the chain loops back to entry 0, including on the default chain. On the device that byte is `chainModeIndex`, so channel 0 was used.
+- The master clock no longer divides by zero before the second clock pulse (N12), the same defect as N8 in `masterClockPulse`, which runs every 200 us from boot.
+- A pattern change set to "ch4 reset" no longer reads past the 4-entry sequencer array (N13). The 1-based trigger setting was used as a 0-based channel, so ch1-ch3 also took the next channel's pulse count.
+- The clock port stays an input after power-on when the saved clock mode is "bidirectional input" (N14). `setup()` set it to output after the settings load, so that mode received no clock until the clock menu was changed.
+- DIN MIDI clock no longer plays at the wrong tempo after its first clock (N15). The missed-clock check computed `215 * avg_cyccnt` in 32 bits, which wraps once the average passes 166 ms, and the first average is the free-running cycle counter divided by 10. The wrapped bounds could bracket the real interval, so every clock was taken as a missed one and sent twice, and the average was never updated again. In the harness, 5 of 8 start times played at the wrong tempo.
+- DIN MIDI clock follows a sudden halving of the source tempo (N16). The missed-clock check averaged only the intervals it did not double, so after a drop to about half tempo it doubled every clock and kept the old tempo indefinitely. Every interval is now averaged; a lost clock costs one 10% step in the average.
 - Starting playback before the second clock pulse no longer divides by zero in `getCurrentFrame` (N8). `avgClocksPerPulse` is 0 until then, and the frame offset is now skipped. On the device the 64-bit division goes to libgcc, whose default divide-by-zero handler does not trap, so this was undefined behaviour without a visible fault.
 - Every non-void function returns on all paths (U1). The pinned GCC 5.4 happened to return 0 from `channelButtonShortcutHandler`; newer compilers need not.
 
@@ -35,6 +43,7 @@ Findings from `docs/dev/audit-2026-12.md`; IDs refer to it.
 - README states the license as GPL v3, matching `License`; it said MIT. Removed the dead zetaohm.com link and the original author's contact note.
 - `docs/FLXS1 Manual.md` no longer links to the defunct zetaohm.com. The front-panel image is now `docs/images/FLXS1_Front_PanelOverview.jpg`, extracted from `FLXS1 Manual.pdf` because the web copy was never archived. Firmware downloads point to `firmware_files/`. Removed the Support section and the outdated 2018 PDF export and its stylesheet.
 - Removed comments and stale settings from `platformio.ini`. The serial port is now auto-detected; the hardcoded one was a macOS device path. `test_ignore` named a nonexistent `test_desktop`.
+- `pio run -t upload` uses `teensy-cli` over USB instead of a J-Link SWD probe, which the board does not need. The device checks for the audit fixes are in `docs/dev/device-test.md`.
 - Removed Doxygen: `Doxyfile`, `DoxygenLayout.xml` and the generated `html/` and `latex/`.
 
 ## 20b7 (2026-12-10)

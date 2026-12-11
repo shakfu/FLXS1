@@ -175,8 +175,8 @@ void setup()
   // it can be ADC_VERY_LOW_SPEED, ADC_LOW_SPEED, ADC_MED_SPEED, ADC_HIGH_SPEED or ADC_VERY_HIGH_SPEED
   adc->adc1->setSamplingSpeed(ADC_SAMPLING_SPEED::VERY_HIGH_SPEED); // change the sampling speed
   // CLOCK PIN SETUP
-
-  globalObj.setClockPortDirection(CLOCK_PORT_OUTPUT);
+  // timeControl.initialize() has loaded clockMode; keep the port an input for the bidirectional clock.
+  globalObj.setClockPortDirection(globalObj.clockMode == EXTERNAL_CLOCK_BIDIRECTIONAL_INPUT ? CLOCK_PORT_INPUT : CLOCK_PORT_OUTPUT);
 
   pinMode(A3, INPUT);
   pinMode(A12, INPUT);
@@ -335,19 +335,14 @@ void midiClockPulseHandlerWrapper()
   static uint32_t avg_cyccnt = 0;
   uint32_t current_cyccnt = ARM_DWT_CYCCNT;
 
-  if (((current_cyccnt - last_clock_pulse_cyccnt) < 215 * avg_cyccnt / 100) && 
-      ((current_cyccnt - last_clock_pulse_cyccnt) > 185 * avg_cyccnt / 100))
-  { // if the last midi clock timing was between 195% to 205% it means that we probably missed a midi clock
-    // digitalWriteFast(PIN_EXT_TX, HIGH);
+  // 64-bit: 215 * avg_cyccnt wraps 32 bits once the average passes 166 ms.
+  uint32_t interval = current_cyccnt - last_clock_pulse_cyccnt;
+  if ((interval < 215ULL * avg_cyccnt / 100) && (interval > 185ULL * avg_cyccnt / 100))
+  { // if the last midi clock timing was between 185% to 215% it means that we probably missed a midi clock
     midiControl.midiClockPulseHandler(); // so trigger another midi clock pulse
-    // digitalWriteFast(PIN_EXT_TX, LOW);
-    // Serial.printf("avg: %u\tcurrent: %u -- DOUBLE CLOCK\r\n", avg_cyccnt, current_cyccnt - last_clock_pulse_cyccnt );
-  // } else {
-    // Serial.printf("avg: %u\tcurrent: %u \r\n", avg_cyccnt, current_cyccnt - last_clock_pulse_cyccnt );
-  } else {
-    // only take average of cycles which are not outside the norm
-    avg_cyccnt = (avg_cyccnt * 9 + (current_cyccnt - last_clock_pulse_cyccnt)) / 10;
   }
+  // Average every interval: skipping the doubled ones locked the tempo when the source tempo halved.
+  avg_cyccnt = ((uint64_t)avg_cyccnt * 9 + interval) / 10;
   last_clock_pulse_cyccnt = current_cyccnt;
 
   // digitalWriteFast(PIN_EXT_TX, HIGH);

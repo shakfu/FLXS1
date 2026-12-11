@@ -360,6 +360,7 @@ bool FlashMemory::deserializeGlobalSettings(char* json){
   globalObj->outputNegOffset[3]    = jsonReader["settings"][6];
   globalObj->clockMode             = jsonReader["settings"][7];
   globalObj->tempoX100             = jsonReader["settings"][8];
+  globalObj->tempoX100             = min_max(globalObj->tempoX100, 100, 100000); // changeTempo() divides by tempoX100 / 100
 
   if( jsonReader["settings"].size() > 9 ) {
     globalObj->midiChannel[0] = jsonReader["settings"][9];
@@ -467,7 +468,8 @@ uint8_t FlashMemory::checkForSavedSequences(){
     if (file){
       for(int pattern=0; pattern < 128; pattern++){
         for(int channel=0; channel<4; channel++){
-          char* fileBuffer = (char*)malloc(SECTORSIZE);  // Allocate memory for the file and a terminating null char.
+          char* fileBuffer = (char*)malloc(SECTORSIZE + 1);  // Allocate memory for the file and a terminating null char.
+          fileBuffer[SECTORSIZE] = '\0'; // a sector need not contain a NUL
           file.seek(getSaveAddress(getCacheIndex(channel, pattern)));
           file.read(fileBuffer, SECTORSIZE);
           globalObj->savedSequences[channel][pattern] = this->checkifSequenceHasBeenSaved(fileBuffer);
@@ -762,6 +764,9 @@ bool FlashMemory::deserializeSongData(char* json){
         globalObj->chainChannelMute[2][chainNum]    = jsonReader["songs"][songNum][chainNum+1][9];
         globalObj->chainChannelMute[3][chainNum]    = jsonReader["songs"][songNum][chainNum+1][10];
       }
+      // masterClock indexes sequenceArray[] and the chain arrays with these; clamp to the UI ranges.
+      globalObj->chainPatternSelect[chainNum]     = min_max(globalObj->chainPatternSelect[chainNum], 0, CHAIN_COUNT_MAX - 1);
+      globalObj->chainModeMasterChannel[chainNum] = min_max(globalObj->chainModeMasterChannel[chainNum], 0, SEQUENCECOUNT - 1);
       // Serial.println("loading song data - chainNum: " +String(chainNum) + "\tpattern: " + String(globalObj->chainPatternSelect[chainNum]) + "\trepeat: " + String(globalObj->chainPatternRepeatCount[chainNum]));
     }
   }
@@ -807,7 +812,8 @@ int FlashMemory::readSongData(){
     //Serial.println("Save file exists... attempting load");
     file = spiFlash->open(fileName);
     if (file){
-      char* fileBuffer = (char*)malloc(SECTORSIZE);  // Allocate memory for the file and a terminating null char.
+      char* fileBuffer = (char*)malloc(SECTORSIZE + 1);  // Allocate memory for the file and a terminating null char.
+      fileBuffer[SECTORSIZE] = '\0'; // a sector need not contain a NUL
       file.seek(0);
       file.read(fileBuffer, SECTORSIZE);
 
@@ -878,7 +884,8 @@ int FlashMemory::readGlobalData(){
     //Serial.println("Save file exists... attempting load");
     file = spiFlash->open(fileName);
     if (file){
-      char* fileBuffer = (char*)malloc(SECTORSIZE);  // Allocate memory for the file and a terminating null char.
+      char* fileBuffer = (char*)malloc(SECTORSIZE + 1);  // Allocate memory for the file and a terminating null char.
+      fileBuffer[SECTORSIZE] = '\0'; // a sector need not contain a NUL
       file.seek(0);
       file.read(fileBuffer, SECTORSIZE);
 
@@ -1045,7 +1052,8 @@ int FlashMemory::readSequenceData(uint8_t channel, uint8_t pattern){
     if (file){
       //Serial.println("File opened...");
       //unsigned int fileSize = file.size();  // Get the file size.
-      char* fileBuffer = (char*)malloc(SECTORSIZE);  // Allocate memory for the file and a terminating null char.
+      char* fileBuffer = (char*)malloc(SECTORSIZE + 1);  // Allocate memory for the file and a terminating null char.
+      fileBuffer[SECTORSIZE] = '\0'; // a sector need not contain a NUL
       //Serial.println(String(SECTORSIZE) + " bytes allocated");
       //Serial.println("SaveAddress: " + String(getSaveAddress(getCacheIndex(channel, pattern))));
       //Serial.println("cacheIndex: " + String(getCacheIndex(channel, pattern)));
