@@ -13,7 +13,7 @@ Checks for the fixes in `audit-2026-12.md` that need the hardware. IDs refer to 
 `pio run -t upload` uses `teensy_loader_cli`. The first upload downloads the `tool-teensy` package.
 
 - Linux needs the Teensy udev rules: [00-teensy.rules](https://www.pjrc.com/teensy/00-teensy.rules).
-- If the loader waits for the device, press the board's program button.
+- When the loader waits for the device, press the PRGM button behind the front panel with a paperclip, for about 1 s. See "Updating Firmware" in `docs/FLXS1 Manual.md`.
 - Teensy Loader also works: load `.pio/build/teensy31/firmware.hex`.
 
 ## Checks
