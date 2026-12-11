@@ -42,7 +42,6 @@ void TimeController::initialize(midi::MidiInterface<HardwareSerial> *serialMidi,
 	//	saveFile.fileSizeTest();
 	//	saveFile.deleteSaveFile();
 	//saveFile.wipeEEPROM();
-	//saveFile.deleteTest();
 	saveFile.initializeCache();
 	//saveFile.loadPattern(0, 0b1111);
 	currentPattern = 0;

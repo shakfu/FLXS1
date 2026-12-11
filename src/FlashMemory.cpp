@@ -54,8 +54,7 @@ void FlashMemory::initialize(OutputController * outputControl, Sequencer *sequen
 
 void FlashMemory::formatAndInitialize(){
 
-    char* fileName = (char *) malloc(sizeof(char) * 12);
-    fileName = strdup("seqData");
+    const char* fileName = "seqData";
 
     this->formatChip();
     this->initializeCache();
@@ -84,15 +83,13 @@ void FlashMemory::formatAndInitialize(){
       this->cacheWriteLoop();
     }
     delay(100);
-    free(fileName);
 
     Serial.println("Save File Initialization complete.");
 }
 void FlashMemory::initializeGlobalFile(){
   Serial.println("Initializing Global Settings File");
 
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName =strdup("globData");
+  const char* fileName = "globData";
   if (!spiFlash->exists(fileName)) {
     Serial.println("globData file does not exist...  creating save file");
     spiFlash->createErasable(fileName, GLOBALFILESIZE);
@@ -113,15 +110,13 @@ void FlashMemory::initializeGlobalFile(){
     }
     file.close();
   }
-  free(fileName);
 
 }
 
 void FlashMemory::initializeSongData(){
   Serial.println("Initializing Song Data File");
 
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName =strdup("songData");
+  const char* fileName = "songData";
   if (!spiFlash->exists(fileName)) {
     Serial.println("songData file does not exist...  creating save file");
     spiFlash->createErasable(fileName, GLOBALFILESIZE);
@@ -141,7 +136,6 @@ void FlashMemory::initializeSongData(){
     }
     file.close();
   }
-  free(fileName);
 
 }
 
@@ -149,8 +143,7 @@ void FlashMemory::initializeSongData(){
 void FlashMemory::initializeSaveFile(){
   Serial.println("Initializing Save File");
 
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName =strdup("seqData");
+  const char* fileName = "seqData";
   if (!spiFlash->exists(fileName)) {
     Serial.println("seqdata file does not exist... ");
     this->formatAndInitialize();
@@ -167,7 +160,6 @@ void FlashMemory::initializeSaveFile(){
     }
     file.close();
   }
-  free(fileName);
 }
 
 uint8_t FlashMemory::exportSysexData(){
@@ -186,12 +178,10 @@ uint8_t FlashMemory::exportSysexData(){
        Serial.println("Sending channel " + String(channel) + " pattern " + String(pattern));
 
        usbMIDI.sendSysEx(2, sysexheader);
-       char* fileName = (char *) malloc(sizeof(char) * 12);
-       fileName = strdup("seqData");
+       const char* fileName = "seqData";
 
        if (spiFlash->exists(fileName)){
          file = spiFlash->open(fileName);
-         free(fileName);
 
          if (file){
            char* fileBuffer = (char*)malloc(SECTORSIZE);  // Allocate memory for the file and a terminating null char.
@@ -208,7 +198,6 @@ uint8_t FlashMemory::exportSysexData(){
 
          //Serial.println("*&*&*&*&*&*&*&*&* SPI FLASH FILE LOAD END *&*&*&*&*&*&*&*&*&");
        } else {
-         free(fileName);
          //Serial.println("*&*&*&*&*&*&*&*&* SPI FLASH FILE DOES NOT EXIST *&*&*&*&*&*&*&*&*&");
          return SAVEFILE_DOES_NOT_EXIST;
        }
@@ -222,6 +211,7 @@ uint8_t FlashMemory::exportSysexData(){
   }
 
   Serial.println("sending sysex data complete!");
+  return FILE_EXISTS;
 }
 
 
@@ -468,8 +458,7 @@ void FlashMemory::serializePattern(char* fileBuffer, uint8_t channel, uint8_t pa
 }
 
 uint8_t FlashMemory::checkForSavedSequences(){
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName = strdup("seqData");
+  const char* fileName = "seqData";
   while (!spiFlash->ready()){
     Serial.println("SPIFLASH NOT READY");
   } ; // wait
@@ -488,16 +477,12 @@ uint8_t FlashMemory::checkForSavedSequences(){
       }
     } else {
       Serial.println("*&*&*&*&*&*&*&*&* Error, save file exists but cannot open - " + String(fileName) + "*&*&*&*&*&*&*&*&*&");
-      free(fileName);
       return READ_JSON_ERROR;
     };
-    free(fileName);
     return FILE_EXISTS;
   } else {
-    free(fileName);
     return SAVEFILE_DOES_NOT_EXIST;
   }
-  free(fileName);
 }
 
 bool FlashMemory::checkifSequenceHasBeenSaved(char* json){
@@ -541,6 +526,7 @@ int FlashMemory::flashMemoryControl(int value){
       return 0;
     break;
   }
+  return 0;
 }
 
 void FlashMemory::handleSysexData(char* json){
@@ -553,6 +539,15 @@ void FlashMemory::handleSysexData(char* json){
   // sequenceArray[channel].initNewSequence(pattern, channel);
   // Serial.println("sysex Timer: " + String(cacheWriteSysexTimer));
   cacheWriteSysexTimer = 0;
+  // exportSysexData() frames each pattern with header and footer messages; they hold no pattern.
+  if (json[0] != '{'){
+    Serial.println("SysEx: not a pattern, skipping message");
+    return;
+  }
+  if (globalObj->sysex_pattern >= CACHE_COUNT / 4){
+    Serial.println("SysEx: no pattern slots left, discarding message");
+    return;
+  }
   this->deserializePattern(globalObj->sysex_channel, json, true);
   // Serial.println("Saving ");
   // Serial.println("Cache index to be used: " + String(getCacheIndex(globalObj->sysex_channel,globalObj->sysex_pattern)));
@@ -636,6 +631,25 @@ int FlashMemory::deserializePattern(uint8_t channel, char* json, bool sysex_impo
      sequenceArray[channel].transpose        = jsonReader["settings"][25];
     //  Serial.println("loading transpose");
    }
+   // Imported values index arrays or divide; clamp them to the ranges the UI allows.
+   Sequencer &seq = sequenceArray[channel];
+   seq.channel          = channel;
+   seq.pattern          = min_max(seq.pattern, 0, CACHE_COUNT / 4 - 1);
+   seq.stepCount        = min_max(seq.stepCount, 1, MAX_STEPS_PER_SEQUENCE);
+   seq.firstStep        = min_max(seq.firstStep, 0, MAX_STEPS_PER_SEQUENCE - 1);
+   seq.skipStepCount    = min_max(seq.skipStepCount, 0, MAX_STEPS_PER_SEQUENCE - 1);
+   seq.quantizeScale    = min_max(seq.quantizeScale, 1, 64);
+   seq.gpio_reset       = min_max(seq.gpio_reset, -9, 8);
+   seq.gpio_skipstep    = min_max(seq.gpio_skipstep, -9, 8);
+   seq.gpio_gatemute    = min_max(seq.gpio_gatemute, -9, 8);
+   seq.gpio_randompitch = min_max(seq.gpio_randompitch, -9, 8);
+   seq.cv_arptypemod    = min_max(seq.cv_arptypemod, 0, 12);
+   seq.cv_arpspdmod     = min_max(seq.cv_arpspdmod, 0, 12);
+   seq.cv_arpoctmod     = min_max(seq.cv_arpoctmod, 0, 12);
+   seq.cv_arpintmod     = min_max(seq.cv_arpintmod, 0, 12);
+   seq.cv_pitchmod      = min_max(seq.cv_pitchmod, 0, 12);
+   seq.cv_gatemod       = min_max(seq.cv_gatemod, 0, 12);
+   seq.cv_glidemod      = min_max(seq.cv_glidemod, 0, 12);
     //.as<uint8_t>();
    //Serial.println("READING IN PATTERN: " + String(sequenceArray[channel].pattern) + " array: "); Serial.println((const char *)jsonReader["pattern"]);
    JsonArray& stepDataArray = jsonReader["data"];
@@ -674,7 +688,10 @@ int FlashMemory::deserializePattern(uint8_t channel, char* json, bool sysex_impo
      }
      stepDataBuf.cv2speed    = stepDataArray[i][15];
      stepDataBuf.glide       = stepDataArray[i][16];
+     stepDataBuf.arpSpdNum   = min_max(stepDataBuf.arpSpdNum, 1, 16);
+     stepDataBuf.arpSpdDen   = min_max(stepDataBuf.arpSpdDen, 1, 64);
      uint8_t index = stepDataArray[i][0];
+     if (index >= MAX_STEPS_PER_SEQUENCE) continue;
      sequenceArray[channel].stepData[index] = stepDataBuf;
   }
 
@@ -754,8 +771,7 @@ bool FlashMemory::deserializeSongData(char* json){
 
 
 void FlashMemory::saveSongData(){
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName = strdup("songData");
+  const char* fileName = "songData";
   char * fileBuffer = (char*)calloc(SECTORSIZE, sizeof(char) );
 
   serializeSongData(fileBuffer);
@@ -781,8 +797,7 @@ void FlashMemory::saveSongData(){
 }
 
 int FlashMemory::readSongData(){
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName = strdup("songData");
+  const char* fileName = "songData";
 
   while (!spiFlash->ready()){
     Serial.println("SPIFLASH NOT READY");
@@ -798,7 +813,6 @@ int FlashMemory::readSongData(){
 
       if(this->deserializeSongData(fileBuffer) == false ){
         file.close();
-        free(fileBuffer);
         file = spiFlash->open(fileName);
         Serial.println("?*?* SONG DATA LOADED BUT DATA CANNOT BE READ. attempting to re-read...");
         file.seek(0);
@@ -816,24 +830,19 @@ int FlashMemory::readSongData(){
       free(fileBuffer);
     } else {
       Serial.println("*&*&*&*&*&*&*&*&* Error, save file exists but cannot open - " + String(fileName) + "*&*&*&*&*&*&*&*&*&");
-      free(fileName);
       return READ_JSON_ERROR;
     };
-    free(fileName);
     //Serial.println("*&*&*&*&*&*&*&*&* SPI FLASH FILE LOAD END *&*&*&*&*&*&*&*&*&");
     return FILE_EXISTS;
   } else {
-    free(fileName);
     //Serial.println("*&*&*&*&*&*&*&*&* SPI FLASH FILE DOES NOT EXIST *&*&*&*&*&*&*&*&*&");
     return SAVEFILE_DOES_NOT_EXIST;
   }
-  free(fileName);
 }
 
 
 void FlashMemory::saveGlobalData(){
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName = strdup("globData");
+  const char* fileName = "globData";
   char * fileBuffer = (char*)calloc(SECTORSIZE, sizeof(char) );
 
   serializeGlobalSettings(fileBuffer);
@@ -859,8 +868,7 @@ void FlashMemory::saveGlobalData(){
 }
 
 int FlashMemory::readGlobalData(){
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName = strdup("globData");
+  const char* fileName = "globData";
 
   while (!spiFlash->ready()){
     Serial.println("SPIFLASH NOT READY");
@@ -876,7 +884,6 @@ int FlashMemory::readGlobalData(){
 
       if(this->deserializeGlobalSettings(fileBuffer) == false ){
         file.close();
-        free(fileBuffer);
         file = spiFlash->open(fileName);
         Serial.println("?*?* GLOBAL DATA LOADED BUT DATA CANNOT BE READ. attempting to re-read...");
         file.seek(0);
@@ -895,18 +902,14 @@ int FlashMemory::readGlobalData(){
       free(fileBuffer);
     } else {
       Serial.println("*&*&*&*&*&*&*&*&* Error, save file exists but cannot open - " + String(fileName) + "*&*&*&*&*&*&*&*&*&");
-      free(fileName);
       return READ_JSON_ERROR;
     };
-    free(fileName);
     //Serial.println("*&*&*&*&*&*&*&*&* SPI FLASH FILE LOAD END *&*&*&*&*&*&*&*&*&");
     return FILE_EXISTS;
   } else {
-    free(fileName);
     //Serial.println("*&*&*&*&*&*&*&*&* SPI FLASH FILE DOES NOT EXIST *&*&*&*&*&*&*&*&*&");
     return SAVEFILE_DOES_NOT_EXIST;
   }
-  free(fileName);
 }
 
 
@@ -929,11 +932,10 @@ void FlashMemory::saveSequenceData(uint8_t channel, uint8_t pattern, bool erase_
       return;
     }
     int tempint = cacheWriteLoop();
-    Serial.println("Cache is unavailable upon save attempt...  \tindex:" + String(cacheIndex) + "\tstatus: " + String(cacheStatus[cacheIndex] + " \tcacheWriteReturn: " + String(tempint)));
+    Serial.println("Cache is unavailable upon save attempt...  \tindex:" + String(cacheIndex) + "\tstatus: " + String(cacheStatus[cacheIndex]) + " \tcacheWriteReturn: " + String(tempint));
   }
   saveSequenceBusy = 1;
-  char* cacheFileName = (char *) malloc(sizeof(char) * 12);
-  cacheFileName = strdup("seqCache");
+  const char* cacheFileName = "seqCache";
     char * fileBuffer = (char*)calloc(SECTORSIZE, sizeof(char) );
   serializePattern(fileBuffer, channel, pattern, erase_data);
   while( !(spiFlash->ready()) ){
@@ -953,7 +955,6 @@ void FlashMemory::saveSequenceData(uint8_t channel, uint8_t pattern, bool erase_
   free(fileBuffer);
   fileBuffer = NULL;
 
-  free(cacheFileName);
   saveSequenceBusy = 0;
   cacheWriteSwitch = 1;
 }
@@ -961,10 +962,8 @@ void FlashMemory::saveSequenceData(uint8_t channel, uint8_t pattern, bool erase_
 
 void FlashMemory::copySequenceData(uint8_t source_channel, uint8_t source_pattern, uint8_t dest_channel, uint8_t dest_pattern){
   Serial.println("attempting to copy pattern " + String(source_pattern) + " ch " + String(source_channel) + " to pattern " + String(dest_pattern) + " ch " + String(dest_channel));
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName = strdup("seqData");
-  char* cacheFileName = (char *) malloc(sizeof(char) * 12);
-  cacheFileName = strdup("seqCache");
+  const char* fileName = "seqData";
+  const char* cacheFileName = "seqCache";
   char* fileBuffer = (char*)malloc(SECTORSIZE);  // Allocate memory for the file and a terminating null char.
   int source_index = getCacheIndex(source_channel, source_pattern);
   int destination_index = getCacheIndex(dest_channel, dest_pattern);
@@ -1020,8 +1019,6 @@ void FlashMemory::copySequenceData(uint8_t source_channel, uint8_t source_patter
     Serial.print(cacheStatus[cacheIndex]);
   }
   Serial.println("-----");
-  free(cacheFileName);
-  free(fileName);
   free(fileBuffer);
   fileBuffer = NULL;
 
@@ -1033,10 +1030,9 @@ void FlashMemory::copySequenceData(uint8_t source_channel, uint8_t source_patter
 
 
 int FlashMemory::readSequenceData(uint8_t channel, uint8_t pattern){
-  char* fileName = (char *) malloc(sizeof(char) * 12);
   
   //strcpy(fileName, String("p" + String(pattern) + ".txt").c_str());
-  fileName = strdup("seqData");
+  const char* fileName = "seqData";
   //Serial.println("*&*&*&*&*&*&*&*&* SPI FLASH FILE " + String(fileName) + " LOAD START *&*&*&*&*&*&*&*&*&");
 
   while (!spiFlash->ready()){
@@ -1081,19 +1077,15 @@ int FlashMemory::readSequenceData(uint8_t channel, uint8_t pattern){
       free(fileBuffer);
     } else {
       Serial.println("*&*&*&*&*&*&*&*&* Error, save file exists but cannot open - " + String(fileName) + "*&*&*&*&*&*&*&*&*&");
-      free(fileName);
       return READ_JSON_ERROR;
     };
 
-    free(fileName);
     //Serial.println("*&*&*&*&*&*&*&*&* SPI FLASH FILE LOAD END *&*&*&*&*&*&*&*&*&");
     return FILE_EXISTS;
   } else {
-    free(fileName);
     //Serial.println("*&*&*&*&*&*&*&*&* SPI FLASH FILE DOES NOT EXIST *&*&*&*&*&*&*&*&*&");
     return SAVEFILE_DOES_NOT_EXIST;
   }
-  free(fileName);
 
 }
 

@@ -1229,7 +1229,7 @@ void InputModule::patternChainInputHandler()
   {
     if (globalObj->parameterSelect)
     { // Encoder Switch
-      uint8_t selectedPatternMax;
+      uint8_t selectedPatternMax = CHAIN_COUNT_MAX - 1;
       for (int chain = 0; chain < CHAIN_COUNT_MAX; chain++)
       {
         if (globalObj->chainPatternRepeatCount[chain] == 0)
@@ -1304,7 +1304,7 @@ void InputModule::patternChainInputHandler()
     }
     if (midplaneGPIO->pressed(channelSwitch))
     {
-      if ((buttonHoldTimer > 500) && (heldButton = channelSwitch))
+      if ((buttonHoldTimer > 500) && (heldButton == channelSwitch))
       {
         globalObj->chainModeMasterChannel[globalObj->chainSelectedPattern] = channel;
         globalObj->chainChannelSelect[channel][globalObj->chainSelectedPattern] = true;
@@ -1730,7 +1730,7 @@ void InputModule::altButtonPatternHandler()
     {
       globalObj->multiSelectSwitch = 0;
       changeState(STATE_PATTERNSELECT);
-      heldButton == 255;
+      heldButton = 255;
     }
     break;
   }
@@ -1984,6 +1984,7 @@ bool InputModule::channelButtonShortcutHandler()
       }
     }
   }
+  return false;
 }
 
 bool InputModule::altButtonHandler()
@@ -2964,6 +2965,7 @@ uint8_t InputModule::getChannelButtonSw(uint8_t channel)
     return SW_CH3;
     break;
   }
+  return SW_CH0;
 };
 
 int InputModule::getChannelFromSw(int switchNum)
@@ -2983,4 +2985,5 @@ int InputModule::getChannelFromSw(int switchNum)
     return 3;
     break;
   }
+  return 0;
 };

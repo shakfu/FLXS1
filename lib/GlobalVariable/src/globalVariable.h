@@ -175,9 +175,6 @@ public:
   uint16_t quantize_edo_dac_code_to_scale_degree(uint16_t dac_code, uint8_t scale_divisions);
   uint16_t quantize_edo_scale_degree_to_key(uint16_t note, uint8_t quantize_key, uint64_t quantizeMode, uint8_t edo_division_count, bool direction);
 
-  uint16_t quantize_pitch_to_dac_code(uint16_t pitch, uint16_t quantize_scale);
-  uint16_t quantize_dac_code_to_pitch(uint16_t dac_code);
-  uint16_t quantize_dac_code(uint16_t dac_code);
 
   uint16_t get_maximum_note_count(bool edo, uint16_t quantize_scale);
 

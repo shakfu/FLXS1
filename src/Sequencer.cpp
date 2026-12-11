@@ -40,7 +40,6 @@ void Sequencer::clockReset(bool activeStepReset)
 
   if (activeStepReset)
   {
-    swingSwitch = false;
     firstPulse = true;
     receivedFirstExtClock = false;
     lastPulseClockCount = ARM_DWT_CYCCNT;
@@ -81,7 +80,6 @@ void Sequencer::clockReset(bool activeStepReset)
 
 void Sequencer::clockStart()
 {
-  swingSwitch = 0;
   lastPulseClockCount = ARM_DWT_CYCCNT;
 
   // if(channel == 0) Serial.println(
@@ -114,7 +112,7 @@ void Sequencer::masterClockPulse()
   uint32_t clockCycles = ARM_DWT_CYCCNT;
   uint32_t framesToSubtract = ((long long)framesPerPulse * (clockCycles - lastMasterClockCycleCount)) / avgClocksPerPulse;
 
-  for (int stepNum = 0; stepNum < firstStep + stepCount; stepNum++)
+  for (int stepNum = 0; stepNum < firstStep + stepCount && stepNum < MAX_STEPS_PER_SEQUENCE; stepNum++)
   {
     if ((stepData[stepNum].noteStatus == CURRENTLY_PLAYING) || (stepData[stepNum].noteStatus == BETWEEN_APEGGIATIONS))
     {
@@ -246,7 +244,12 @@ BEGINCURRENTFRAME:
     clockCount = clockCycles - lastPulseClockCount;
   }
 
-  unquantizedCF = ((uint32_t)ppqPulseIndex * framesPerPulse) + (((long long)framesPerPulse * (long long)clockCount) / avgClocksPerPulse);
+  unquantizedCF = (uint32_t)ppqPulseIndex * framesPerPulse;
+  // avgClocksPerPulse is 0 until the second clock pulse.
+  if (avgClocksPerPulse > 0)
+  {
+    unquantizedCF += ((long long)framesPerPulse * (long long)clockCount) / avgClocksPerPulse;
+  }
 
   currentFrame = unquantizedCF;
   return unquantizedCF;
@@ -285,84 +288,47 @@ void Sequencer::calculateActiveStep()
     postSwingStepIndex = preSwingStepIndex;
   }
 
+  // Offset of activeStep from firstStep; the play range may wrap past step 63.
+  uint8_t offset = (activeStep - firstStep + MAX_STEPS_PER_SEQUENCE) % MAX_STEPS_PER_SEQUENCE;
+  if (offset >= stepCount)
+  {
+    offset = 0;
+  }
+
   if (postSwingStepIndex != lastStepIndex)
   {
     switch (playMode)
     {
     case PLAY_PENDULUM:
-      if (activeStep == firstStep)
+      if (offset == 0)
       {
         pendulumSwitch = true;
       }
-      else if (activeStep == (firstStep + stepCount - 1))
+      else if (offset == stepCount - 1)
       {
         pendulumSwitch = false;
       }
-      if (pendulumSwitch)
-      {
-        goto FORWARD;
-      }
-      else
-      {
-        goto REVERSE;
-      }
+      offset = pendulumSwitch ? (offset + 1) % stepCount : (offset + stepCount - 1) % stepCount;
       break;
     case PLAY_FORWARD:
-    FORWARD:
-      activeStep = min_max_wrap(activeStep + 1, firstStep, stepCount, MAX_STEPS_PER_SEQUENCE);
+      offset = (offset + 1) % stepCount;
       break;
     case PLAY_REVERSE:
-    REVERSE:
-      activeStep = min_max_wrap(activeStep - 1, (firstStep + stepCount - 1) % MAX_STEPS_PER_SEQUENCE, stepCount, MAX_STEPS_PER_SEQUENCE);
+      offset = (offset + stepCount - 1) % stepCount;
       break;
     case PLAY_RANDOM:
-      activeStep = min_max_wrap(random(firstStep, firstStep + stepCount), (firstStep + stepCount - 1) % MAX_STEPS_PER_SEQUENCE, stepCount, MAX_STEPS_PER_SEQUENCE);
+      offset = random(stepCount);
       break;
     }
 
     lastStepIndex = postSwingStepIndex;
   }
-  activeStep = min_max(activeStep, firstStep, firstStep + stepCount);
+  activeStep = (firstStep + offset) % MAX_STEPS_PER_SEQUENCE;
 
   if (activeStep != lastActiveStep)
   {
     swingCount += 1;
   }
-}
-
-bool Sequencer::isFrameSwinging(uint32_t frame)
-{
-  uint8_t preSwingActivestep = 0;
-  bool swingTemp = 0;
-
-  if (playMode == PLAY_REVERSE)
-  {
-    preSwingActivestep = firstStep + stepCount - frame / getStepLength();
-
-    //activeStep = preSwingActivestep;
-    //  activeStep = firstStep + stepCount - max(lastStepFrame,(frame -swingOffset )) / getStepLength() - 1 ;
-  }
-  else if (playMode == PLAY_FORWARD)
-  {
-    preSwingActivestep = firstStep + frame / getStepLength();
-    if ((swingSwitch + preSwingActivestep % 2) & (frame % getStepLength() < (getStepLength() * swingX100) / 100))
-    {
-      // if the current frame liees when the activeStep has advanced according to master clock,
-      // but before the point where it should retrigger, keep activestep 1 step behind
-      // swing step has not begun yet.
-      swingTemp = false;
-    }
-    else if (swingSwitch + preSwingActivestep % 2)
-    { // is a swing step
-      swingTemp = true;
-    }
-    else
-    { // is not a swing step
-      swingTemp = false;
-    }
-  };
-
-  return swingTemp;
 }
 
 uint32_t Sequencer::framesPerSequence()
@@ -422,7 +388,7 @@ void Sequencer::sequenceModeStandardStep()
 
   //if(stepData[activeStep].noteStatus == CURRENTLY_PLAYING
 
-  for (int stepNum = 0; stepNum <= (firstStep + stepCount); stepNum++)
+  for (int stepNum = 0; stepNum <= (firstStep + stepCount) && stepNum < MAX_STEPS_PER_SEQUENCE; stepNum++)
   {
     // iterate through all steps to determine if they need to have action taken.
 

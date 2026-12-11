@@ -25,8 +25,7 @@ bool FlashMemory::are_all_cache_statuses_zeroed(){
 }
 
 bool FlashMemory::doesSeqDataExist(){
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName =strdup("seqData");
+  const char* fileName = "seqData";
   if (spiFlash->exists(fileName)) {
     return 1;
   } else {
@@ -45,9 +44,8 @@ bool FlashMemory::is_erased(char *data, unsigned int len)
 
 void FlashMemory::initializeCache(){
   Serial.println("initializing save file cache... ");
-  char* fileName = (char *) malloc(sizeof(char) * 12);
 
-  fileName = strdup( "seqCache");
+  const char* fileName = "seqCache";
   if (!spiFlash->exists(fileName)) {
     Serial.println("Creating Cache File: " + String(fileName) );
     spiFlash->createErasable(fileName, FLASHFILESIZE);
@@ -69,8 +67,6 @@ void FlashMemory::initializeCache(){
     }
     file.close();
   }
-  free(fileName);
-  fileName = NULL;
   while(!spiFlash->ready()){
     Serial.println("waiting for cache..");
     delay(100);
@@ -117,11 +113,9 @@ int FlashMemory::cacheWriteLoop(){
 
   if( cacheWriteTimer > CACHE_WRITE_DELAY ){
 
-      char* fileName = (char *) malloc(sizeof(char) * 12);
-      char* cacheFileName = (char *) malloc(sizeof(char) * 12);
 
-      cacheFileName = strdup("seqCache");
-      fileName = strdup("seqData");
+      const char* cacheFileName = "seqCache";
+      const char* fileName = "seqData";
 
       if (spiFlash->ready()){
         char * fileBuffer = (char*)calloc(SECTORSIZE, sizeof(char) );
@@ -226,10 +220,6 @@ int FlashMemory::cacheWriteLoop(){
         fileBuffer = NULL;
 
       }
-      free(fileName);
-      fileName = NULL;
-      free(cacheFileName);
-      cacheFileName = NULL;
 
       if(cacheWriteSwitch && are_all_cache_statuses_zeroed()){
         // Serial.println("SAVE OPERATION COMPLETE " + String(cacheWriteTotalTimer));
@@ -241,4 +231,5 @@ int FlashMemory::cacheWriteLoop(){
       }
 
   }
+  return 0;
 }

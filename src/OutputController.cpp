@@ -668,6 +668,7 @@ bool OutputController::gpioCheck(int8_t mapValue)
     return (random(100) > 10);
     break;
   }
+  return false;
 };
 
 void OutputController::noteOn(uint8_t channel, uint8_t stepNum, uint16_t note, uint8_t velocity, uint8_t velocityType, uint8_t cv2speedSetting, uint8_t cv2offsetSetting, uint8_t glide, bool gate, bool tieFlag, uint8_t quantizeScale, uint16_t quantizeMode, uint8_t quantizeKey, bool cvMute, uint32_t startFrame, bool notFirstArp)
@@ -1205,6 +1206,7 @@ uint8_t OutputController::outputMap(uint8_t channel, uint8_t mapType)
     return rheoMap[dacCcMap[channel]] & 0x0F;
     break;
   }
+  return 0;
 };
 
 void OutputController::noteOff(uint8_t channel, uint8_t note, bool gateOff)

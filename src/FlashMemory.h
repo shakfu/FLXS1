@@ -63,7 +63,6 @@ public:
   void printPattern();
   void initializeCache();
   void fileSizeTest();
-  void deleteTest();
   bool is_erased(char *data, unsigned int len);
 
   void saveCalibrationEEPROM();

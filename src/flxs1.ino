@@ -55,8 +55,9 @@ unsigned long clockCycles;
 GlobalVariable globalObj;
 uint8_t cycleIntervalCount;
 MIDI_CREATE_INSTANCE(HardwareSerial, Serial3, serialMidi);
-char *sysexBuffer;
-uint8_t sysexCounter;
+char *sysexBuffer = NULL; // NULL between messages
+size_t sysexLength;
+bool sysexDiscard = false; // drop the rest of an oversized or unallocated message
 bool sysexImportWriting = false;
 elapsedMicros sysexTimer;
 
@@ -266,38 +267,56 @@ void midiSysexHandlerWrapper(const byte *data, uint16_t length, bool last)
   {
     return;
   }
-  if (sysexCounter == 0)
-  {
+  if (sysexBuffer == NULL && !sysexDiscard)
+  { // first chunk of a message
     sysexTimer = 0;
     timeControl.flashMemoryControl(1);
-    // Serial.println(" -- ");
-    // Serial.print(String(millis() ) + "Sysex Message. Buffer Allocated - Part 1 ");
-    sysexBuffer = (char *)malloc(SECTORSIZE);
-    if (data[0] == 0xF0)
+    sysexLength = 0;
+    sysexBuffer = (char *)calloc(SECTORSIZE, 1);
+    if (sysexBuffer == NULL)
     {
-      *data++;
+      Serial.println("SysEx: out of memory, discarding message");
+      sysexDiscard = true;
     }
-    strcpy(sysexBuffer, (char *)data);
-  }
-  else
-  {
-    // Serial.print(String(sysexCounter +1) + " -" + String(sysexTimer) + "- ");
-    strncat(sysexBuffer, (char *)data, length);
+    if (length > 0 && data[0] == 0xF0)
+    {
+      data++;
+      length--;
+    }
   }
 
-  sysexCounter++;
+  // Chunks are not NUL-terminated; copy by length and keep one byte for the terminator.
+  // The JSON ends at the first NUL: an exported sector is NUL-padded to 4096 bytes.
+  length = strnlen((const char *)data, length);
+  if (!sysexDiscard)
+  {
+    if (sysexLength + length >= SECTORSIZE)
+    {
+      Serial.println("SysEx: message exceeds " + String(SECTORSIZE - 1) + " bytes, discarding");
+      free(sysexBuffer);
+      sysexBuffer = NULL;
+      sysexDiscard = true;
+    }
+    else
+    {
+      memcpy(sysexBuffer + sysexLength, data, length);
+      sysexLength += length;
+      sysexBuffer[sysexLength] = '\0';
+    }
+  }
 
   if (last)
   {
-    // Serial.println(sysexBuffer);
-    sysexTimer = 0;
-    sysexImportWriting = true;
-    timeControl.sysexMessageHandler(sysexBuffer);
-    sysexImportWriting = false;
-    sysexCounter = 0;
-    // Serial.println(" Sysex Message Complete -- freeing buffer. took " + String(sysexTimer) + "micros" );
-    free(sysexBuffer);
-    // sysexBuffer = NULL;
+    if (!sysexDiscard)
+    {
+      sysexTimer = 0;
+      sysexImportWriting = true;
+      timeControl.sysexMessageHandler(sysexBuffer);
+      sysexImportWriting = false;
+      free(sysexBuffer);
+      sysexBuffer = NULL;
+    }
+    sysexDiscard = false;
   }
 }
 // void midiSysexHandlerWrapper(uint8_t *data, unsigned int size){
@@ -360,7 +379,7 @@ void midiStopHandlerWrapper()
   midiControl.midiStopHandler();
 }
 
-void midiControlChangeHandlerWrapper()
+void midiControlChangeHandlerWrapper(byte channel, byte number, byte value)
 {
   return;
 }

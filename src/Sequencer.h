@@ -51,7 +51,6 @@ public:
 
 	void masterClockPulse();
 
-	bool isFrameSwinging(uint32_t frame);
 
 	int getActivePage();
 
@@ -97,10 +96,8 @@ public:
 	}
 
 	bool hasData();
-	uint8_t quantizePitch(uint8_t note, uint8_t key, uint8_t scale, bool direction);
 	uint16_t getStepPitch(uint8_t step, uint8_t index);
 	uint16_t getArpCount(uint8_t stepNum);
-	uint32_t getArpStartFrame(uint8_t stepNum, uint16_t arpNum);
 	uint8_t getArpSpeedNumerator(uint8_t stepNum);
 	uint8_t getArpSpeedDenominator(uint8_t stepNum);
 
@@ -108,7 +105,6 @@ public:
 	//uint32_t  ppqSequenceTime();
 
 	StepDatum stepData[MAX_STEPS_PER_SEQUENCE];
-	bool swingSwitch;
 	bool swinging;
 	bool receivedFirstExtClock;
 	bool pendulumSwitch;

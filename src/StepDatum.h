@@ -160,10 +160,11 @@ typedef struct StepDatum
 			}
 			break;
 		}
+		return false;
 	}
 	bool gateOff()
 	{ // should the gate be turned off this step?
-		uint16_t arpCount;
+		uint16_t arpCount = (arpType == ARPTYPE_OFF) ? 0 : (gateLength * arpSpdDen / arpSpdNum) / 4;
 
 		switch (gateType)
 		{
@@ -180,15 +181,6 @@ typedef struct StepDatum
 			return true;
 			break;
 		case GATETYPE_HOLD:
-			if (arpType == ARPTYPE_OFF)
-			{
-				arpCount = 0;
-			}
-			else
-			{
-				arpCount = (gateLength * arpSpdDen / arpSpdNum) / 4;
-			}
-
 			if (arpStatus <= arpCount)
 			{
 				return false;
@@ -199,15 +191,6 @@ typedef struct StepDatum
 			};
 			break;
 		case GATETYPE_HALF:
-			if (arpType == ARPTYPE_OFF)
-			{
-				arpCount = 0;
-			}
-			else
-			{
-				arpCount = (gateLength * arpSpdDen / arpSpdNum) / 4;
-			}
-
 			if (arpStatus < arpCount / 2)
 			{
 				return false;
@@ -271,6 +254,7 @@ typedef struct StepDatum
 			};
 			break;
 		}
+		return true;
 	}
 } StepDatum;
 

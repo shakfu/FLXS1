@@ -2,8 +2,7 @@
 #include "FlashMemory.h"
 
 void FlashMemory::eraseSaveFile(){
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  fileName =strdup("seqData");
+  const char* fileName = "seqData";
   while(!spiFlash->ready()){ };
   if (!spiFlash->exists(fileName)) {
     file = spiFlash->open(fileName);   //open cache file
@@ -240,153 +239,6 @@ void FlashMemory::wipeEEPROM(){
 }
 
 
-void FlashMemory::deleteTest() {
-
-  char* fileName = (char *) malloc(sizeof(char) * 12);
-  elapsedMicros tempTimer;
-  Serial.println("****^*^^^*****^^*^*^*^^** BEGINNING DELETE TEST, LISTING FILES: ***^^*^*^^*^^*^*^**^*^^**^*^*");
-  delay(1000);
-    spiFlash->opendir();
-    while (1) {
-      char filename[64];
-      uint32_t filesize;
-
-      if (spiFlash->readdir(filename, sizeof(filename), filesize)) {
-        Serial.print("  ");
-        Serial.print(filename);
-        for (int i=0; i < (20 - strlen(filename)); i++) {
-          Serial.print(" ");
-        }
-        Serial.print("  ");
-        Serial.print(filesize);
-        Serial.print(" bytes");
-        Serial.println();
-      } else {
-        break; // no more files
-      }
-    }
-    delay(1000);
-    Serial.println("****^*^^^*****^^*^*^*^^** BEGINNING DELETE TEST, LISTING FILES: ***^^*^*^^*^^*^*^**^*^^**^*^*");
-
-  fileName = strdup("testFile" );
-  if (!spiFlash->exists(fileName)) {
-    Serial.println("Creating Test File: " + String(fileName) + "\tsize: " + String(FLASHFILESIZE));
-    spiFlash->createErasable(fileName, 65536);
-  }
-
-  while(!spiFlash->ready() ){
-    Serial.println("waiting for flash to be ready...");
-    delay(500);
-  }
-
-  file = spiFlash->open(fileName);
-  if (file){
-    file.seek(0);
-    Serial.println("About to erase 4k");
-    while(!spiFlash->ready() ){
-    }
-
-    tempTimer = 0;
-    file.erase();
-    while(!spiFlash->ready() ){
-    }
-    Serial.println("erase timer: " + String(tempTimer));
-    delay(500);
-    Serial.println("About to write test file.");
-
-   char* fileBuffer = ( char*)malloc(16384);
-
-    serializePattern(fileBuffer, 0, 1, false);
-    file.seek(0);
-
-    file.write(fileBuffer,4096);
-    free(fileBuffer);
-
-    Serial.println("written ------- timer: " + String(tempTimer));                // Print the file to the serial monitor.
-    Serial.println("Sizeof: " + String(sizeof(fileBuffer)));
-    delay(2000);
-
-    for(int i=0; i<64; i++){
-      file.seek(64*i);
-      file.read(fileBuffer, 64);
-      fileBuffer[64] = '\0';               // Add the terminating null char.
-      Serial.print(String(i*64) + ":\t" );
-      Serial.println(fileBuffer);
-      free(fileBuffer);
-    }
-
-  //  file.seek(0);
-  //  file.read(fileBuffer, 4096);
-  //  tempTimer = 0;
-
-    //unsigned char* hash=MD5::make_hash((char*)fileBuffer);
-  //  free(fileBuffer);
-    //generate the digest (hex encoding) of our hash
-    //char *md5str = MD5::make_digest(hash, 16);
-  //  free(hash);
-    //print it on our serial monitor
-  //  Serial.print("MD5 timer: " + String(tempTimer) + "\t\tHash: ");
-  //  Serial.println(md5str);
-    //Give the Memory back to the System if you run the md5 Hash generation in a loop
-  //  free(md5str);
-//    delay(500);
-
-  //  while(!spiFlash->ready() ){
-  //  }
-  //  Serial.println("File written, about to erase 4k then immediately reset chip.  Write timer: " + String(tempTimer));
-  //  delay(500);
-/*
-    file.seek(0);
-    Serial.println("About to erase 4k");
-    tempTimer = 0;
-    file.erase4k();
-    delayMicroseconds(10);
-
-    Serial.println( "timer before reset: " + String(tempTimer) );
-    spiFlash->reset();
-    Serial.println( "timer after reset: " + String(tempTimer) );
-    file.seek(0);
-
-    delay(500);
-    for(int i=0; i<33; i++){
-      file.seek(128*i);
-      file.read(fileBuffer, 128);
-      fileBuffer[128] = '\0';               // Add the terminating null char.
-      Serial.print(String(i) + ":\t" );
-      for (int n=0; n< 129; n++){
-        Serial.print(fileBuffer[n], HEX);
-      }
-      Serial.println("");
-      free(fileBuffer);
-    }
-    file.seek(0);
-    file.read(fileBuffer, 4096);
-*/
-  //  tempTimer = 0;
-
-  //  hash=MD5::make_hash(fileBuffer);
-    //generate the digest (hex encoding) of our hash
-//    md5str = MD5::make_digest(hash, 16);
-  //  free(fileBuffer);
-//    free(hash);
-    //print it on our serial monitor
-//    Serial.print("MD5 timer: " + String(tempTimer) + "\t\tHash: ");
-//    Serial.println(md5str);
-    //Give the Memory back to the System if you run the md5 Hash generation in a loop
-//    free(md5str);
-
-  } else {
-    Serial.print("unable to open file: "  + String(fileName));
-  }
-  file.close();
-  spiFlashBusy = false;
-
-  free(fileName);
-
-
-}
-
-
 void FlashMemory::fileSizeTest(){
 
   uint16_t maxFileLimit = 1024;
@@ -419,7 +271,7 @@ void FlashMemory::fileSizeTest(){
     Serial.println("****^*^^^*****^^*^*^*^^** BEGIN TEST FILE CREATION ***^^*^*^^*^^*^*^**^*^^**^*^*");
 
     delay(1000);
-    char* fileName = (char *) malloc(sizeof(char) * 12);
+    char* fileName;
 
 
     for (int i =0; i< 16; i++) {

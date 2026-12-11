@@ -130,7 +130,7 @@ bool Sequencer::toggleMute(uint8_t index)
 
 		if (muteGate)
 		{
-			for (int stepNum = 0; stepNum < (firstStep + stepCount); stepNum++)
+			for (int stepNum = 0; stepNum < (firstStep + stepCount) && stepNum < MAX_STEPS_PER_SEQUENCE; stepNum++)
 			{
 				if (stepNum == activeStep)
 				{
@@ -155,6 +155,7 @@ bool Sequencer::toggleMute(uint8_t index)
 		return muteCV2;
 		break;
 	}
+	return false;
 };
 
 uint16_t Sequencer::getStepPitch(uint8_t step, uint8_t index)
@@ -193,58 +194,6 @@ void Sequencer::setStepVelocity(uint8_t step, uint8_t velocity)
 void Sequencer::setStepGlide(uint8_t step, uint8_t glideTime)
 {
 	stepData[step].glide = glideTime;
-}
-
-uint8_t Sequencer::quantizePitch(uint8_t note, uint8_t key, uint8_t scale, bool direction)
-{
-
-	uint8_t count = 0;
-	uint16_t scaleExpanded;
-
-	switch (scale)
-	{
-		// case 1: scaleExpanded = CHROMATIC         ; break;
-		// case 2: scaleExpanded = MAJOR             ; break;
-		// case 3: scaleExpanded = MINOR             ; break;
-		// case 4: scaleExpanded = MAJORMINOR        ; break;
-		// case 5: scaleExpanded = PENTATONIC_MAJOR  ; break;
-		// case 6: scaleExpanded = PENTATONIC_MINOR  ; break;
-		// case 7: scaleExpanded = PENTATONIC_BLUES  ; break;
-		// case 8: scaleExpanded = IONIAN            ; break;
-		// case 9: scaleExpanded = AEOLIAN           ; break;
-		// case 10: scaleExpanded = DORIAN           ; break;
-		// case 11: scaleExpanded = MIXOLYDIAN       ; break;
-		// case 12: scaleExpanded = PHRYGIAN         ; break;
-		// case 13: scaleExpanded = LYDIAN           ; break;
-		// case 14: scaleExpanded = LOCRIAN          ; break;
-		// default: scaleExpanded = CHROMATIC				; break;
-	}
-
-	//Serial.println("Original Scale:\t" + String(scaleExpanded, BIN) );
-	for (int i = 0; i < key; i++)
-	{
-		//bitwise rotation - 11 bits rotate to the right. Do it once for each scale degree
-		scaleExpanded = (scaleExpanded >> 1) | ((0b01 & scaleExpanded) << 11);
-	}
-	//Serial.println("Shifted to " + String(quantizeKey) + "\t" + String(scaleExpanded, BIN) );
-
-	while ((0b100000000000 >> (note % 12)) & ~scaleExpanded)
-	{
-		if (direction)
-		{
-			note += 1;
-		}
-		else
-		{
-			note -= 1;
-		}
-		count += 1;
-		if (count > 12)
-		{
-			break; // emergency break if while loop goes OOC
-		}
-	}
-	return note;
 }
 
 int Sequencer::positive_modulo(int i, int n)
@@ -375,29 +324,31 @@ void Sequencer::skipStep(uint8_t count)
 	// for(int stepNum = 0; stepNum < stepCount; stepNum++){
 	//   stepData[stepNum].framesRemaining += oldPpqPulseIndex-ppqPulseIndex;
 	// }
+	// Signed offset from firstStep; the play range may wrap past step 63.
+	int offset = (activeStep - firstStep + MAX_STEPS_PER_SEQUENCE) % MAX_STEPS_PER_SEQUENCE;
 	switch (playMode)
 	{
 	case PLAY_REVERSE:
-		activeStep -= count;
+		offset -= count;
 		break;
 	case PLAY_PENDULUM:
 		if (pendulumSwitch)
 		{
-			activeStep += count;
+			offset += count;
 		}
 		else
 		{
-			activeStep -= count;
+			offset -= count;
 		}
 		break;
 	default:
-		activeStep += count;
+		offset += count;
 		break;
 	}
 
 	int32_t framesToSubtract = getStepLength() * count;
 
-	activeStep = min_max_wrap(activeStep, firstStep, stepCount, MAX_STEPS_PER_SEQUENCE);
+	activeStep = (firstStep + (offset % stepCount + stepCount) % stepCount) % MAX_STEPS_PER_SEQUENCE;
 	for (int stepNum = 0; stepNum < MAX_STEPS_PER_SEQUENCE; stepNum++)
 	{
 
@@ -442,7 +393,6 @@ void Sequencer::stoppedTrig(uint8_t stepNum, bool onOff, bool gate)
 
 		outputControl->noteOn(channel, stepNum, stepData[stepNum].notePlaying, stepData[stepNum].velocity, stepData[stepNum].velocityType, stepData[stepNum].cv2speed, stepData[stepNum].cv2offset, stepData[stepNum].glide, gate, 0, quantizeScale, quantizeMode, quantizeKey, muteCV1, stepData[stepNum].stepStartFrame, true);
 
-		stepData[stepNum].noteStatus == CURRENTLY_PLAYING;
 	}
 	else
 	{
@@ -451,32 +401,6 @@ void Sequencer::stoppedTrig(uint8_t stepNum, bool onOff, bool gate)
 		//stepData[stepNum].noteStatus = AWAITING_TRIGGER;
 		//stepData[stepNum].arpStatus = 0;
 	}
-};
-
-uint32_t Sequencer::getArpStartFrame(uint8_t stepNum, uint16_t arpNum)
-{
-	uint32_t start_frame = stepData[stepNum].stepStartFrame;
-	uint16_t arpFullSteps = arpNum * getArpSpeedNumerator(stepNum) / getArpSpeedDenominator(stepNum);
-	uint16_t arpRemainder = arpNum - arpFullSteps * getArpSpeedDenominator(stepNum) / getArpSpeedNumerator(stepNum);
-
-	if (swingX100 == 50)
-	{
-		start_frame += arpNum * getStepLength() * getArpSpeedNumerator(stepNum) / getArpSpeedDenominator(stepNum); //unscaled arp frames
-	}
-	else if ((stepNum + swingSwitch + (arpNum * getArpSpeedNumerator(stepNum) / getArpSpeedDenominator(stepNum)) % 2))
-	{
-		start_frame += arpFullSteps * getStepLength();																									//full steps within the arpeggiation
-		start_frame += (getStepLength() * 2 * swingX100) / 100 - getStepLength();																		// swing step offset
-		start_frame += (arpRemainder * getStepLength() * getArpSpeedNumerator(stepNum) / getArpSpeedDenominator(stepNum)) * (200 - 2 * swingX100) / 100; //scaled arp frames
-																																						//Serial.println("+ swing Arp " + String(arpNum) + "\t" + String(start_frame) + "\tarpFullSteps: " + String(arpFullSteps) + "\tarpRemainder: " + String(arpRemainder) + "\tinitialstart_frame: " + String( (stepNum-firstStep)*getStepLength()) + "\tswingOffset: " + String( (getStepLength() * 2 * swingX100)/ 100 - getStepLength()) + "\tstepLength: " +  String(getStepLength()));
-	}
-	else
-	{
-		start_frame += arpFullSteps * getStepLength();																							  //full steps within the arpeggiation
-		start_frame += (arpRemainder * getStepLength() * getArpSpeedNumerator(stepNum) / getArpSpeedDenominator(stepNum)) * (2 * swingX100) / 100; //scaled arp frames
-																																				  //Serial.println("- swing Arp " + String(arpNum) + "\t" + String(start_frame) + "\tarpFullSteps: " + String(arpFullSteps) + "\tarpRemainder: " + String(arpRemainder) + "\tinitialstart_frame: " + String( (stepNum-firstStep)*getStepLength()) + "\tswingOffset: " + String((getStepLength() * (100 - 2 * swingX100) )/ 100));
-	};
-	return start_frame;
 };
 
 uint8_t Sequencer::getArpSpeedNumerator(uint8_t stepNum)

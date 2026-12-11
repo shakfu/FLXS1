@@ -5,12 +5,20 @@ HEX := .pio/build/$(ENV)/firmware.hex
 
 REL := firmware_files/flxs1_$(V).hex
 
-.PHONY: all clean release
+.PHONY: all clean release test fuzz
 
 all: lib/Encoder/Encoder.h
 	@command -v $(PIO) >/dev/null || { echo "PlatformIO not found. Install: uv tool install platformio (or: pipx install platformio)"; exit 1; }
 	$(PIO) run -e $(ENV)
 	@echo "Built $(HEX)"
+
+# Host build of the SysEx import path under ASan/UBSan (see test/host). Needs clang.
+test: all
+	$(MAKE) -C test/host test
+
+# `make fuzz FUZZ_TIME=600` fuzzes SysEx import for that many seconds.
+fuzz: all
+	$(MAKE) -C test/host fuzz
 
 lib/Encoder/Encoder.h:
 	git submodule update --init lib/Encoder
@@ -28,3 +36,4 @@ release:
 
 clean:
 	$(PIO) run -e $(ENV) -t clean
+	rm -rf .pio/host

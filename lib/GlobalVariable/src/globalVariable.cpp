@@ -352,18 +352,3 @@ int16_t GlobalVariable::quantize_semitone_pitch(int16_t note, uint8_t quantize_k
   return note;
 }
 
-uint16_t GlobalVariable::quantize_pitch_to_dac_code(uint16_t pitch, uint16_t quantize_scale)
-{
-  // switch (quantizeScale)
-  // {
-  //   case
-  // };
-}
-
-uint16_t GlobalVariable::quantize_dac_code_to_pitch(uint16_t dac_code)
-{
-}
-
-uint16_t GlobalVariable::quantize_dac_code(uint16_t dac_code)
-{
-}
