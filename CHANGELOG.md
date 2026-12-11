@@ -2,7 +2,7 @@
 
 Build, tooling and correctness changes. Firmware features are in `docs/releaseNotes.md`.
 
-## Unreleased
+## 20b8 (2026-12-11)
 
 ### Added
 
